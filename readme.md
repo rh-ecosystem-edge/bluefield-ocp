@@ -91,7 +91,7 @@ invocation (as `make` variables or exported environment variables):
 | --- | --- | --- |
 | `OCP_VERSION` | `4.22.0` | OpenShift release the image is built for |
 | `DOCA_VERSION` | `3.4.0` | NVIDIA DOCA version |
-| `OFED_VERSION` | `26.04-0.8.5.0` | NVIDIA OFED version |
+| `OFED_VERSION` | detected from `DOCA_VERSION` | NVIDIA OFED version, looked up in the DOCA `SOURCES` listing |
 | `DOCA_DISTRO` | `rhel10.2` | DOCA distro path in the repository |
 | `KERNEL_TYPE` | `4k` | `64k` selects the 64k page-size kernel |
 | `RHEL_SOURCE` | `rhsm` | `repo-file` overrides `redhat.repo` with `REDHAT_REPO=<path>` |
@@ -101,6 +101,7 @@ For example:
 
 ```bash
 make build OCP_VERSION=4.22.1 KERNEL_TYPE=64k
+make build OCP_VERSION=4.22.22 DOCA_VERSION=3.6.1 DRIVER_SOURCE=source PROBE_VERSIONS=true
 ```
 
 The repository baseurls can be overridden with `D_DOCA_BASEURL=<url>`, and —

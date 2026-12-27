@@ -1,7 +1,18 @@
 #% desc: Builder stage: compile OFED and BlueField SoC kernel modules from source
 FROM {{ BUILDER_IMAGE }} AS builder
 {% set doca_sources_url = DOCA_SOURCES_URL | default('https://linux.mellanox.com/public/repo/doca/' + (D_DOCA_URL_VERSION | default(D_DOCA_VERSION)) + '/SOURCES') %}
-{% set ofed_src_archive = D_OFED_SRC_ARCHIVE | default('DOCA_BASE_SRC-' + (D_OFED_SRC_TYPE | default('')) + D_OFED_VERSION + '.tar.gz') %}
+{% set ofed_src_version = (D_OFED_SRC_TYPE | default('')) + D_OFED_VERSION %}
+{% set ofed_src_archives = [] %}
+{% if D_OFED_SRC_ARCHIVE is defined %}
+{% set _ = ofed_src_archives.append(D_OFED_SRC_ARCHIVE) %}
+{% else %}
+{# Keep the names in sync with scripts/resolve-ofed-version.sh #}
+{% for name in ['MLNX_OFED_SRC', 'DOCA_BASE_SRC', 'OFED-internal'] %}
+{% for ext in ['tgz', 'tar.gz'] %}
+{% set _ = ofed_src_archives.append(name + '-' + ofed_src_version + '.' + ext) %}
+{% endfor %}
+{% endfor %}
+{% endif %}
 
 WORKDIR /root
 {% if KERNEL_TYPE == '64k' %}
@@ -25,19 +36,27 @@ RUN \
   dnf clean all && \
   echo 'try_sign_modules=false' > /etc/dkms/framework.conf
 
+# The archive name, extension and directory case differ between DOCA releases
+# and mirrors, so try every combination.
 RUN \
-  wget --no-check-certificate -O {{ ofed_src_archive }} {{ doca_sources_url }}/mlnx_ofed/{{ ofed_src_archive }}; \
-  if [ $? -ne 0 ]; then \
-  wget --no-check-certificate -O {{ ofed_src_archive }} {{ doca_sources_url }}/MLNX_OFED/{{ ofed_src_archive }}; \
-  fi
+  for archive in {{ ofed_src_archives | join(' ') }}; do \
+    for dir in mlnx_ofed MLNX_OFED; do \
+      wget --no-check-certificate -O ofed-src.tar.gz "{{ doca_sources_url }}/$dir/$archive" && exit 0; \
+    done; \
+  done; \
+  echo "ERROR: no OFED {{ D_OFED_VERSION }} source archive under {{ doca_sources_url }}" >&2; \
+  exit 1
 
 RUN \
-  tar -xzf {{ ofed_src_archive }};
+  mkdir ofed-src && \
+  tar -xzf ofed-src.tar.gz -C ofed-src --strip-components=1 && \
+  rm -f ofed-src.tar.gz
 
 RUN \
   set -x && \
   source /kernelver.env && \
-  cd DOCA_BASE_SRC-{{ D_OFED_VERSION }} && \
+  cd ofed-src && \
+  if [ -d SRPMS ]; then cd SRPMS; fi && \
   \
   rpmbuild_kmod() { \
     MAKEFLAGS="-j$(nproc)" rpmbuild --rebuild "$1"-*.src.rpm \
