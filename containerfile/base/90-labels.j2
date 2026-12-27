@@ -16,6 +16,8 @@ LABEL "NVIDIA.DOCA.version"="{{ D_DOCA_VERSION }}"
 {% if D_DOCA_URL_VERSION is defined %}
 LABEL "NVIDIA.DOCA.url-version"="{{ D_DOCA_URL_VERSION }}"
 {% endif %}
+{% if D_OFED_VERSION is defined %}
 LABEL "NVIDIA.OFED.version"="{{ D_OFED_VERSION }}"
+{% endif %}
 LABEL "bluefield-ocp.version"="{{ BLUEFIELD_OCP_VERSION | default('') }}"
 LABEL "bluefield-ocp.branch"="{{ BLUEFIELD_OCP_BRANCH | default('') }}"

@@ -13,7 +13,8 @@ KERNEL_TYPE   ?= 4k
 OCP_VERSION ?= 4.22.0
 DOCA_VERSION      ?= 3.4.0
 DOCA_URL_VERSION  ?=
-OFED_VERSION  ?= 26.04-0.8.5.0
+# Detected from the DOCA SOURCES listing when empty (see below).
+OFED_VERSION      ?=
 
 # OCP 4.22+ (and all of 5.x) ship RHEL 10; earlier releases ship RHEL 9.
 OCP_MAJOR     := $(shell echo '$(OCP_VERSION)' | cut -d. -f1)
@@ -100,7 +101,7 @@ generate:
 	  --set OCP_VERSION=$(OCP_VERSION) \
 	  --set D_DOCA_VERSION=$(DOCA_VERSION) \
 	  $(if $(DOCA_URL_VERSION),--set D_DOCA_URL_VERSION=$(DOCA_URL_VERSION)) \
-	  --set D_OFED_VERSION=$(OFED_VERSION) \
+	  $(if $(OFED_VERSION),--set D_OFED_VERSION=$(OFED_VERSION)) \
 	  --set D_DOCA_DISTRO=$(DOCA_DISTRO) \
 	  --set KERNEL_TYPE=$(KERNEL_TYPE) \
 	  --set RHEL_MAJOR=$(RHEL_MAJOR) \
@@ -115,6 +116,27 @@ endif
 
 ifeq ($(RHEL_SOURCE),repo-file)
 build: check-redhat-repo
+endif
+
+# Each DOCA release publishes exactly one OFED source archive, so its version
+# follows from DOCA_VERSION. Source builds cannot continue without it; for
+# prebuilt drivers it is only an image label.
+ifneq ($(filter build generate,$(MAKECMDGOALS)),)
+ifeq ($(strip $(OFED_VERSION)),)
+override OFED_VERSION := $(shell D_DOCA_VERSION="$(DOCA_VERSION)" \
+  D_DOCA_URL_VERSION="$(DOCA_URL_VERSION)" \
+  DOCA_SOURCES_URL="$(DOCA_SOURCES_URL)" \
+  D_OFED_SRC_TYPE="$(D_OFED_SRC_TYPE)" \
+  D_OFED_SRC_ARCHIVE="$(D_OFED_SRC_ARCHIVE)" \
+  ./scripts/resolve-ofed-version.sh)
+ifneq ($(OFED_VERSION),)
+$(info Detected OFED_VERSION=$(OFED_VERSION) for DOCA $(DOCA_VERSION))
+else ifeq ($(DRIVER_SOURCE),source)
+$(error Could not detect OFED_VERSION for DOCA $(DOCA_VERSION), set OFED_VERSION=<version>)
+else
+$(warning Could not detect OFED_VERSION for DOCA $(DOCA_VERSION), omitting the NVIDIA.OFED.version label)
+endif
+endif
 endif
 
 # When PROBE_VERSIONS is set, run the probe once at parse time and capture
